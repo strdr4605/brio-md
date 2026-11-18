@@ -61,6 +61,7 @@ export function getTenantSchemaDDL(schemaName: string): string[] {
       "end_time" varchar(10),
       "cabinet" varchar(50),
       "monthly_fee" numeric(10, 2) DEFAULT 0,
+      "capacity" integer DEFAULT 20,
       "status" varchar(50) DEFAULT 'active',
       "created_at" timestamp DEFAULT now()
     );`,

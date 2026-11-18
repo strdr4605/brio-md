@@ -1,0 +1,1 @@
+ALTER TABLE "groups" ADD COLUMN "capacity" integer DEFAULT 20;

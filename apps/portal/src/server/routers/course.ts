@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { router, protectedProcedure } from "../trpc";
 import { eq, ilike, and } from "drizzle-orm";
-import { courses, courseMaterials, users } from "@/db/schema";
+import { courses, courseMaterials, groups, users } from "@/db/schema";
 import { db } from "@/lib/db";
 import { TRPCError } from "@trpc/server";
 import { checkCourseNameConflict } from "../conflictChecker";
@@ -148,46 +148,82 @@ export const courseRouter = router({
         schoolId: z.number().nullable().optional(),
         active: z.boolean().default(true),
         materials: z.array(materialInputSchema).optional(),
+        initialGroup: z
+          .object({
+            name: z.string().trim().min(1, "Numele grupei este obligatoriu").default("Grupa 1"),
+            capacity: z.number().int().min(1).max(100).default(20),
+            room: z.string().trim().optional().nullable(),
+            scheduleDays: z.array(z.string()).optional(),
+            scheduleTime: z.string().trim().optional().nullable(),
+            teacherId: z.number().int().positive().nullable().optional(),
+          })
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const { isSuper, user } = assertSuperOrAdmin(ctx.user);
       const schoolId = isSuper ? (input.schoolId ?? user.schoolId) : user.schoolId;
 
-      await checkCourseNameConflict(db, {
-        schoolId,
-        name: input.name,
+      await checkCourseNameConflict(db, { schoolId, name: input.name });
+
+      const targetDb = ctx.db || db;
+      return await targetDb.transaction(async (tx) => {
+        const [course] = await tx
+          .insert(courses)
+          .values({
+            name: input.name,
+            description: input.description,
+            level: input.level,
+            totalSessions: input.totalSessions,
+            sessionDurationMinutes: input.sessionDurationMinutes,
+            scheduleDays: input.scheduleDays,
+            scheduleTime: input.scheduleTime,
+            teacherId: input.teacherId,
+            schoolId,
+            active: input.active,
+          })
+          .returning();
+
+        let initialCreatedGroup = null;
+        if (input.initialGroup) {
+          const groupDays = input.initialGroup.scheduleDays ?? input.scheduleDays;
+          const groupTime = input.initialGroup.scheduleTime ?? input.scheduleTime;
+          const groupTeacher =
+            input.initialGroup.teacherId !== undefined
+              ? input.initialGroup.teacherId
+              : input.teacherId;
+
+          const [newGroup] = await tx
+            .insert(groups)
+            .values({
+              name: input.initialGroup.name || "Grupa 1",
+              courseId: course.id,
+              schoolId,
+              scheduleDays: groupDays,
+              scheduleTime: groupTime || null,
+              room: input.initialGroup.room || null,
+              teacherId: groupTeacher || null,
+              capacity: input.initialGroup.capacity ?? 20,
+              active: true,
+            })
+            .returning();
+          initialCreatedGroup = newGroup;
+        }
+
+        if (input.materials && input.materials.length > 0) {
+          await tx.insert(courseMaterials).values(
+            input.materials.map((m, idx) => ({
+              courseId: course.id,
+              title: m.title,
+              type: m.type,
+              url: m.url,
+              orderIndex: m.orderIndex ?? idx,
+            })),
+          );
+        }
+
+        return { ...course, initialGroup: initialCreatedGroup };
       });
-
-      const [course] = await db
-        .insert(courses)
-        .values({
-          name: input.name,
-          description: input.description,
-          level: input.level,
-          totalSessions: input.totalSessions,
-          sessionDurationMinutes: input.sessionDurationMinutes,
-          scheduleDays: input.scheduleDays,
-          scheduleTime: input.scheduleTime,
-          teacherId: input.teacherId,
-          schoolId,
-          active: input.active,
-        })
-        .returning();
-
-      if (input.materials && input.materials.length > 0) {
-        await (ctx.db || db).insert(courseMaterials).values(
-          input.materials.map((m, idx) => ({
-            courseId: course.id,
-            title: m.title,
-            type: m.type,
-            url: m.url,
-            orderIndex: m.orderIndex ?? idx,
-          })),
-        );
-      }
-
-      return course;
     }),
 
   update: protectedProcedure
