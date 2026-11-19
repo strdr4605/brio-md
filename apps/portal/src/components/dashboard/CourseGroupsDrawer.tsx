@@ -86,6 +86,7 @@ export function CourseGroupsDrawer({
       scheduleDays: data.scheduleDays,
       scheduleTime: data.scheduleTime,
       room: data.room,
+      capacity: data.capacity || 20,
       schoolId: schoolId || null,
     });
   };

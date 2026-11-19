@@ -8,6 +8,7 @@ export type CourseGroupQuickCreateData = {
   scheduleDays: string[];
   scheduleTime: string;
   room: string | null;
+  capacity?: number;
 };
 
 export type CourseGroupQuickCreateFormProps = {
@@ -27,6 +28,7 @@ export function CourseGroupQuickCreateForm({
   const [scheduleDays, setScheduleDays] = useState<string[]>([]);
   const [scheduleTime, setScheduleTime] = useState("");
   const [room, setRoom] = useState("");
+  const [capacity, setCapacity] = useState(20);
   const isValid = Boolean(name.trim() && scheduleDays.length > 0 && scheduleTime.trim());
 
   const toggleDay = (key: string) => {
@@ -43,6 +45,7 @@ export function CourseGroupQuickCreateForm({
       scheduleDays,
       scheduleTime: scheduleTime.trim(),
       room: room.trim() || null,
+      capacity: Number(capacity) || 20,
     });
   };
 
@@ -55,7 +58,7 @@ export function CourseGroupQuickCreateForm({
         Creează o nouă grupă pentru acest curs
       </h4>
       {error && <p className="text-xs text-rose-600 font-semibold">{error}</p>}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <div>
           <label className="block text-[11px] font-semibold text-slate-700 mb-1">
             Nume Grupă *
@@ -67,6 +70,19 @@ export function CourseGroupQuickCreateForm({
             onChange={(e) => setName(e.target.value)}
             className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
             autoFocus
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+            Capacitate (Copii)
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={100}
+            value={capacity}
+            onChange={(e) => setCapacity(Number(e.target.value))}
+            className="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400"
           />
         </div>
         <div>
