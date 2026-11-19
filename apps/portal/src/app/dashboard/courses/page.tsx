@@ -7,6 +7,8 @@ import { trpc } from "@/lib/trpc";
 import { CourseFormDrawer } from "@/components/dashboard/CourseForm";
 import { CourseGroupsDrawer } from "@/components/dashboard/CourseGroupsDrawer";
 import { CourseCardGrid } from "@/components/dashboard/CourseCardGrid";
+import { CourseOnboardingGuide } from "@/components/dashboard/CourseOnboardingGuide";
+import { CourseSelectGroupModal } from "@/components/dashboard/CourseSelectGroupModal";
 import {
   PlusIcon,
   SearchIcon,
@@ -30,6 +32,7 @@ export default function CoursesPage() {
     id: number;
     name: string;
   } | null>(null);
+  const [showNewGroupModal, setShowNewGroupModal] = useState(false);
 
   const utils = trpc.useUtils();
 
@@ -126,15 +129,30 @@ export default function CoursesPage() {
               Administrează cursurile, orarele, sălile și capacitatea grupelor
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCreate}
-            className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition"
-          >
-            <PlusIcon className="w-4 h-4" />
-            <span>{ACADEMIC_LABELS.courses.newCourse}</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            {courses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowNewGroupModal(true)}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition"
+              >
+                <PlusIcon className="w-4 h-4 text-slate-500" />
+                <span>Grupă Nouă</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={handleCreate}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-xs transition"
+            >
+              <PlusIcon className="w-4 h-4" />
+              <span>{ACADEMIC_LABELS.courses.newCourse}</span>
+            </button>
+          </div>
         </div>
+
+        {/* Onboarding Guidance Explainer */}
+        <CourseOnboardingGuide />
 
         {/* Filter / Search Bar */}
         <div className="flex items-center gap-4 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200/80 shadow-xs">
@@ -236,6 +254,20 @@ export default function CoursesPage() {
           courseId={selectedCourseForGroups.id}
           courseName={selectedCourseForGroups.name}
           schoolId={session?.user?.schoolId}
+        />
+      )}
+
+      {/* Direct Add Group Modal */}
+      {showNewGroupModal && (
+        <CourseSelectGroupModal
+          isOpen={showNewGroupModal}
+          onClose={() => setShowNewGroupModal(false)}
+          courses={courses.map((c) => ({ id: c.id, name: c.name }))}
+          schoolId={session?.user?.schoolId}
+          onGroupCreated={() => {
+            utils.group.list.invalidate();
+            setShowNewGroupModal(false);
+          }}
         />
       )}
     </>

@@ -11,6 +11,7 @@ export type GroupItemWithStats = {
   room?: string | null;
   teacherName?: string | null;
   studentCount?: number;
+  capacity?: number | null;
   active?: boolean;
 };
 
@@ -44,7 +45,9 @@ export function CourseCardGrid({
       {courses.map((course) => {
         const cGroups = groupsByCourse.get(course.id) || [];
         const enrolledStudents = cGroups.reduce((acc, g) => acc + (g.studentCount || 0), 0);
-        const maxCapacity = Math.max(10, cGroups.length * 10);
+        const maxCapacity = cGroups.length > 0
+          ? cGroups.reduce((acc, g) => acc + (g.capacity || 20), 0)
+          : 20;
         const capacityDisplay = `${enrolledStudents}/${maxCapacity} locuri ocupate`;
         const primaryRoom = cGroups.find((g) => g.room)?.room || "Sala 102";
         const teacher = course.teacherName || cGroups.find((g) => g.teacherName)?.teacherName || "Profesor titular";
