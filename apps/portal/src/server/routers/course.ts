@@ -4,7 +4,8 @@ import { eq, ilike, and } from "drizzle-orm";
 import { courses, courseMaterials, groups, users } from "@/db/schema";
 import { db } from "@/lib/db";
 import { TRPCError } from "@trpc/server";
-import { checkCourseNameConflict } from "../conflictChecker";
+import { checkCourseNameConflict, checkGroupConflicts } from "../conflictChecker";
+import { scheduleDaysSchema, scheduleTimeSchema } from "./group";
 
 function assertSuperOrAdmin(ctxUser: { role: string; permissions: string[]; schoolId: number | null } | null) {
   if (!ctxUser) {
@@ -166,6 +167,25 @@ export const courseRouter = router({
 
       await checkCourseNameConflict(db, { schoolId, name: input.name });
 
+      const initGrp = input.initialGroup
+        ? {
+            name: input.initialGroup.name || "Grupa 1",
+            capacity: input.initialGroup.capacity ?? 20,
+            room: input.initialGroup.room || null,
+            scheduleDays: input.initialGroup.scheduleDays ?? input.scheduleDays,
+            scheduleTime: (input.initialGroup.scheduleTime ?? input.scheduleTime) || "",
+            teacherId: input.initialGroup.teacherId !== undefined ? input.initialGroup.teacherId : input.teacherId,
+          }
+        : null;
+
+      if (initGrp) {
+        const dRes = scheduleDaysSchema.safeParse(initGrp.scheduleDays);
+        if (!dRes.success) throw new TRPCError({ code: "BAD_REQUEST", message: dRes.error.issues[0]?.message });
+        const tRes = scheduleTimeSchema.safeParse(initGrp.scheduleTime);
+        if (!tRes.success) throw new TRPCError({ code: "BAD_REQUEST", message: tRes.error.issues[0]?.message });
+        await checkGroupConflicts(db, { schoolId, courseId: -1, ...initGrp });
+      }
+
       const targetDb = ctx.db || db;
       return await targetDb.transaction(async (tx) => {
         const [course] = await tx
@@ -185,27 +205,10 @@ export const courseRouter = router({
           .returning();
 
         let initialCreatedGroup = null;
-        if (input.initialGroup) {
-          const groupDays = input.initialGroup.scheduleDays ?? input.scheduleDays;
-          const groupTime = input.initialGroup.scheduleTime ?? input.scheduleTime;
-          const groupTeacher =
-            input.initialGroup.teacherId !== undefined
-              ? input.initialGroup.teacherId
-              : input.teacherId;
-
+        if (initGrp) {
           const [newGroup] = await tx
             .insert(groups)
-            .values({
-              name: input.initialGroup.name || "Grupa 1",
-              courseId: course.id,
-              schoolId,
-              scheduleDays: groupDays,
-              scheduleTime: groupTime || null,
-              room: input.initialGroup.room || null,
-              teacherId: groupTeacher || null,
-              capacity: input.initialGroup.capacity ?? 20,
-              active: true,
-            })
+            .values({ ...initGrp, courseId: course.id, schoolId, teacherId: initGrp.teacherId || null, active: true })
             .returning();
           initialCreatedGroup = newGroup;
         }

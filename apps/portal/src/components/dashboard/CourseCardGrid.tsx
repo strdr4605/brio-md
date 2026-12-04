@@ -43,14 +43,13 @@ export function CourseCardGrid({
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
       {courses.map((course) => {
-        const cGroups = groupsByCourse.get(course.id) || [];
+        const cGroups = (groupsByCourse.get(course.id) || []).filter((g) => g.active !== false);
         const enrolledStudents = cGroups.reduce((acc, g) => acc + (g.studentCount || 0), 0);
-        const maxCapacity = cGroups.length > 0
-          ? cGroups.reduce((acc, g) => acc + (g.capacity || 20), 0)
-          : 20;
-        const capacityDisplay = `${enrolledStudents}/${maxCapacity} locuri ocupate`;
-        const primaryRoom = cGroups.find((g) => g.room)?.room || "Sala 102";
-        const teacher = course.teacherName || cGroups.find((g) => g.teacherName)?.teacherName || "Profesor titular";
+        const maxCapacity = cGroups.reduce((acc, g) => acc + (g.capacity || 20), 0);
+        const capacityDisplay =
+          cGroups.length > 0 ? `${enrolledStudents}/${maxCapacity} locuri ocupate` : "Fără grupe active";
+        const primaryRoom = cGroups.find((g) => g.room)?.room || null;
+        const teacher = course.teacherName || cGroups.find((g) => g.teacherName)?.teacherName || "Profesor neasignat";
 
         return (
           <Card
@@ -97,7 +96,7 @@ export function CourseCardGrid({
                   <div
                     className="bg-slate-900 h-1.5 rounded-full transition-all"
                     style={{
-                      width: `${Math.min(100, Math.round((enrolledStudents / maxCapacity) * 100))}%`,
+                      width: `${maxCapacity > 0 ? Math.min(100, Math.round((enrolledStudents / maxCapacity) * 100)) : 0}%`,
                     }}
                   />
                 </div>
@@ -112,7 +111,9 @@ export function CourseCardGrid({
 
                 <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold shrink-0 border border-slate-200/60">
                   <DoorIcon className="w-3 h-3 text-slate-500" />
-                  <span>{primaryRoom.startsWith("Sala") ? primaryRoom : `Sala ${primaryRoom}`}</span>
+                  <span>
+                    {primaryRoom ? (primaryRoom.startsWith("Sala") ? primaryRoom : `Sala ${primaryRoom}`) : "Sală nespecificată"}
+                  </span>
                 </div>
               </div>
 

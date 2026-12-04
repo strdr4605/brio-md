@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { trpc } from "@/lib/trpc";
 import { GroupFormModal } from "./GroupFormModal";
 import { XIcon } from "@/components/ui/icons";
 
@@ -24,14 +25,20 @@ export function CourseSelectGroupModal({
   schoolId,
   onGroupCreated,
 }: Props) {
+  const { data: allCourses } = trpc.course.list.useQuery({}, { enabled: isOpen });
+  const courseList: CourseOption[] =
+    allCourses && allCourses.length > 0
+      ? allCourses.map((c) => ({ id: c.id, name: c.name }))
+      : courses;
+
   const [selectedCourseId, setSelectedCourseId] = useState<number | null>(
-    courses.length > 0 ? courses[0].id : null,
+    courseList.length > 0 ? courseList[0].id : null,
   );
   const [step, setStep] = useState<"select_course" | "form">(
-    courses.length === 1 ? "form" : "select_course",
+    courseList.length === 1 ? "form" : "select_course",
   );
 
-  if (!isOpen || courses.length === 0) return null;
+  if (!isOpen || courseList.length === 0) return null;
 
   if (step === "form" && selectedCourseId) {
     return (
@@ -73,7 +80,7 @@ export function CourseSelectGroupModal({
             onChange={(e) => setSelectedCourseId(Number(e.target.value))}
             className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
           >
-            {courses.map((c) => (
+            {courseList.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>

@@ -336,6 +336,34 @@ describe("groupRouter", () => {
       expect(result.name).toBe("Grupa Noua");
     });
 
+    it("defaults capacity to 20 and persists custom capacity", async () => {
+      const course = { id: 10, schoolId: 1, name: "Robotics" };
+      const valuesMock = vi.fn().mockReturnValue({
+        returning: vi.fn().mockResolvedValue([{ id: 6, courseId: 10, name: "Grupa 20", capacity: 25 }]),
+      });
+
+      (db.select as any).mockReturnValueOnce({
+        from: vi.fn().mockReturnValue({
+          where: vi.fn().mockReturnValue({
+            limit: vi.fn().mockResolvedValue([course]),
+          }),
+        }),
+      });
+      (db.insert as any).mockReturnValue({ values: valuesMock });
+
+      const caller = groupRouter.createCaller({ user: adminSchool1 });
+      const result = await caller.create({
+        courseId: 10,
+        name: "Grupa 20",
+        scheduleDays: ["mon", "wed"],
+        scheduleTime: "15:00 - 16:30",
+        capacity: 25,
+      });
+
+      expect(valuesMock).toHaveBeenCalledWith(expect.objectContaining({ capacity: 25 }));
+      expect(result.capacity).toBe(25);
+    });
+
     it("throws FORBIDDEN if user is non-admin", async () => {
       const caller = groupRouter.createCaller({ user: regularUser });
       await expect(

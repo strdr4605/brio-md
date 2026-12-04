@@ -87,7 +87,7 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
   }, [existingCourse]);
 
   const createMutation = trpc.course.create.useMutation({
-    onSuccess: () => { utils.course.list.invalidate(); onClose(); },
+    onSuccess: () => { utils.course.list.invalidate(); utils.group.invalidate(); onClose(); },
     onError: (err) => setError(err.message),
   });
 
@@ -123,6 +123,11 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
 
     const scheduleTime =
       startTime && endTime ? `${startTime} - ${endTime}` : startTime || endTime || null;
+
+    if (!isEditing && createInitialGroup && (scheduleDays.length === 0 || !startTime || !endTime)) {
+      setError("Pentru prima grupă, alege cel puțin o zi și intervalul orar (ora început și sfârșit).");
+      return;
+    }
 
     const payload = {
       name,
@@ -276,12 +281,11 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
                 onStartTimeChange={setStartTime}
                 endTime={endTime}
                 onEndTimeChange={setEndTime}
+                required={!isEditing && createInitialGroup}
               />
 
               <div className="space-y-4">
-                <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
-                  Profesor Asignat
-                </h3>
+                <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Profesor Asignat</h3>
                 <select
                   value={teacherId ?? ""}
                   onChange={(e) => setTeacherId(e.target.value ? Number(e.target.value) : null)}
@@ -289,9 +293,7 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
                 >
                   <option value="">-- Fără profesor asignat --</option>
                   {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.email})
-                    </option>
+                    <option key={t.id} value={t.id}>{t.name} ({t.email})</option>
                   ))}
                 </select>
               </div>

@@ -1,10 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpenIcon, ChevronDownIcon } from "@/components/ui/icons";
+
+const STORAGE_KEY = "brio_course_onboarding_guide_hidden";
 
 export function CourseOnboardingGuide() {
   const [isOpen, setIsOpen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && localStorage.getItem(STORAGE_KEY) === "1") {
+      setIsOpen(false);
+    }
+  }, []);
+
+  const toggleOpen = () => {
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (typeof window !== "undefined") {
+        localStorage.setItem(STORAGE_KEY, next ? "0" : "1");
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs transition-all">
@@ -24,7 +42,7 @@ export function CourseOnboardingGuide() {
         </div>
         <button
           type="button"
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={toggleOpen}
           className="text-xs font-semibold text-slate-500 hover:text-slate-900 flex items-center gap-1 transition"
         >
           <span>{isOpen ? "Ascunde ghidul" : "Arată ghidul"}</span>
@@ -41,7 +59,7 @@ export function CourseOnboardingGuide() {
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1.5">
             <div className="flex items-center gap-2 font-bold text-slate-900">
               <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">1</span>
-              <span>1. Creează Cursul (Materia)</span>
+              <span>Creează Cursul (Materia)</span>
             </div>
             <p className="text-slate-600 leading-relaxed text-[11px]">
               Cursul definește programa didactică (ex: <em>Robotică Lego</em>, <em>Engleză Kids</em>), durata ședinței și numărul de sesiuni.
@@ -51,7 +69,7 @@ export function CourseOnboardingGuide() {
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1.5">
             <div className="flex items-center gap-2 font-bold text-slate-900">
               <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">2</span>
-              <span>2. Deschide Grupe (~20 copii)</span>
+              <span>Deschide Grupe (~20 copii)</span>
             </div>
             <p className="text-slate-600 leading-relaxed text-[11px]">
               Fiecare curs poate avea una sau mai multe grupe active, cu propriul orar săptămânal, sală fizică și capacitate țintă (standard 20 copii).
@@ -61,7 +79,7 @@ export function CourseOnboardingGuide() {
           <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/60 space-y-1.5">
             <div className="flex items-center gap-2 font-bold text-slate-900">
               <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center">3</span>
-              <span>3. Înrolează Elevii în Roster</span>
+              <span>Înrolează Elevii în Roster</span>
             </div>
             <p className="text-slate-600 leading-relaxed text-[11px]">
               Apasă pe <em>&quot;Vezi Grupe&quot;</em> pentru a adăuga cei 20 de copii. Grupa va apărea automat în Catalogul de Prezență și Facturare.

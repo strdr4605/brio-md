@@ -19,6 +19,7 @@ vi.mock("../conflictChecker", () => ({
 }));
 
 import { db } from "@/lib/db";
+import { checkGroupConflicts } from "../conflictChecker";
 
 describe("courseRouter", () => {
   beforeEach(() => {
@@ -311,7 +312,44 @@ describe("courseRouter", () => {
       expect(result.initialGroup).toBeDefined();
       expect(result.initialGroup?.name).toBe("Grupa 1");
       expect(result.initialGroup?.capacity).toBe(20);
+      expect(checkGroupConflicts).toHaveBeenCalledWith(
+        db,
+        expect.objectContaining({
+          schoolId: 1,
+          name: "Grupa 1",
+          room: "Sala 102",
+          scheduleDays: ["tue", "thu"],
+          scheduleTime: "16:00 - 17:00",
+        }),
+      );
       expect(db.insert).toHaveBeenCalledTimes(2);
+    });
+
+    it("rejects initialGroup when schedule days or time are missing", async () => {
+      const caller = courseRouter.createCaller({ user: adminSchool1 });
+      await expect(
+        caller.create({
+          name: "Robotics No Schedule",
+          level: "beginner",
+          totalSessions: 12,
+          sessionDurationMinutes: 60,
+          scheduleDays: [],
+          scheduleTime: null,
+          initialGroup: { name: "Grupa 1", capacity: 20 },
+        }),
+      ).rejects.toThrow("Alege cel puțin o zi de desfășurare");
+
+      await expect(
+        caller.create({
+          name: "Robotics No Time",
+          level: "beginner",
+          totalSessions: 12,
+          sessionDurationMinutes: 60,
+          scheduleDays: ["mon"],
+          scheduleTime: null,
+          initialGroup: { name: "Grupa 1", capacity: 20 },
+        }),
+      ).rejects.toThrow("Intervalul orar este obligatoriu");
     });
   });
 

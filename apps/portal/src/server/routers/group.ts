@@ -32,10 +32,10 @@ const studentCountSql = sql<number>`COALESCE((
 
 // A group must have a weekly schedule, otherwise it never appears in the timetable
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const scheduleDaysSchema = z
+export const scheduleDaysSchema = z
   .array(z.string().refine((d) => DAY_KEYS.includes(d), "Zi de desfășurare invalidă"))
   .min(1, "Alege cel puțin o zi de desfășurare");
-const scheduleTimeSchema = z
+export const scheduleTimeSchema = z
   .string()
   .trim()
   .regex(/\d{1,2}[:.]\d{2}/, "Intervalul orar este obligatoriu (ex: 17:30 - 19:00)");

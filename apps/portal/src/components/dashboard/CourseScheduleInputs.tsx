@@ -17,6 +17,7 @@ type Props = {
   onStartTimeChange: (val: string) => void;
   endTime: string;
   onEndTimeChange: (val: string) => void;
+  required?: boolean;
 };
 
 export function CourseScheduleInputs({
@@ -26,6 +27,7 @@ export function CourseScheduleInputs({
   onStartTimeChange,
   endTime,
   onEndTimeChange,
+  required = false,
 }: Props) {
   return (
     <div className="space-y-4">
@@ -34,7 +36,7 @@ export function CourseScheduleInputs({
       </h3>
       <div>
         <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-          Zile din săptămână
+          Zile din săptămână {required && <span className="text-rose-500">*</span>}
         </label>
         <div className="grid grid-cols-4 gap-2">
           {DAYS_OF_WEEK.map((day) => (
@@ -61,7 +63,7 @@ export function CourseScheduleInputs({
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-            Ora început
+            Ora început {required && <span className="text-rose-500">*</span>}
           </label>
           <input
             type="time"
@@ -72,7 +74,7 @@ export function CourseScheduleInputs({
         </div>
         <div>
           <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-            Ora sfârșit
+            Ora sfârșit {required && <span className="text-rose-500">*</span>}
           </label>
           <input
             type="time"
