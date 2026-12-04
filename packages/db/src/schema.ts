@@ -142,6 +142,7 @@ export const groups = pgTable(
     scheduleTime: varchar("schedule_time", { length: 100 }),
     room: varchar("room", { length: 255 }),
     teacherId: integer("teacher_id").references(() => users.id),
+    capacity: integer("capacity").default(20),
     active: boolean("active").default(true),
     createdAt: timestamp("created_at").defaultNow(),
     updatedAt: timestamp("updated_at").defaultNow(),

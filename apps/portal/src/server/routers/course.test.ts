@@ -2,14 +2,16 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { TRPCError } from "@trpc/server";
 import { courseRouter } from "./course";
 
-vi.mock("@/lib/db", () => ({
-  db: {
+vi.mock("@/lib/db", () => {
+  const mockDb = {
     select: vi.fn(),
     insert: vi.fn(),
     update: vi.fn(),
     delete: vi.fn(),
-  },
-}));
+    transaction: vi.fn((cb) => cb(mockDb)),
+  };
+  return { db: mockDb };
+});
 
 vi.mock("../conflictChecker", () => ({
   checkCourseNameConflict: vi.fn(),
@@ -17,6 +19,7 @@ vi.mock("../conflictChecker", () => ({
 }));
 
 import { db } from "@/lib/db";
+import { checkGroupConflicts } from "../conflictChecker";
 
 describe("courseRouter", () => {
   beforeEach(() => {
@@ -248,6 +251,105 @@ describe("courseRouter", () => {
       expect(result.id).toBe(5);
       expect(result.name).toBe("New STEM Course");
       expect(db.insert).toHaveBeenCalledTimes(2);
+    });
+
+    it("creates course and automatically creates initial group with 20 children capacity", async () => {
+      const createdCourse = {
+        id: 7,
+        name: "Robotics Intro",
+        level: "beginner",
+        totalSessions: 12,
+        sessionDurationMinutes: 60,
+        scheduleDays: ["tue", "thu"],
+        scheduleTime: "16:00 - 17:00",
+        teacherId: 3,
+        schoolId: 1,
+        active: true,
+      };
+      const createdGroup = {
+        id: 10,
+        courseId: 7,
+        name: "Grupa 1",
+        capacity: 20,
+        schoolId: 1,
+        scheduleDays: ["tue", "thu"],
+        scheduleTime: "16:00 - 17:00",
+        room: "Sala 102",
+        teacherId: 3,
+        active: true,
+      };
+
+      (db.insert as any).mockImplementation(() => ({
+        values: vi.fn().mockImplementation((val) => {
+          if (val.courseId) {
+            return {
+              returning: vi.fn().mockResolvedValue([createdGroup]),
+            };
+          }
+          return {
+            returning: vi.fn().mockResolvedValue([createdCourse]),
+          };
+        }),
+      }));
+
+      const caller = courseRouter.createCaller({ user: adminSchool1 });
+      const result = await caller.create({
+        name: "Robotics Intro",
+        level: "beginner",
+        totalSessions: 12,
+        sessionDurationMinutes: 60,
+        scheduleDays: ["tue", "thu"],
+        scheduleTime: "16:00 - 17:00",
+        teacherId: 3,
+        initialGroup: {
+          name: "Grupa 1",
+          capacity: 20,
+          room: "Sala 102",
+        },
+      });
+
+      expect(result.id).toBe(7);
+      expect(result.initialGroup).toBeDefined();
+      expect(result.initialGroup?.name).toBe("Grupa 1");
+      expect(result.initialGroup?.capacity).toBe(20);
+      expect(checkGroupConflicts).toHaveBeenCalledWith(
+        db,
+        expect.objectContaining({
+          schoolId: 1,
+          name: "Grupa 1",
+          room: "Sala 102",
+          scheduleDays: ["tue", "thu"],
+          scheduleTime: "16:00 - 17:00",
+        }),
+      );
+      expect(db.insert).toHaveBeenCalledTimes(2);
+    });
+
+    it("rejects initialGroup when schedule days or time are missing", async () => {
+      const caller = courseRouter.createCaller({ user: adminSchool1 });
+      await expect(
+        caller.create({
+          name: "Robotics No Schedule",
+          level: "beginner",
+          totalSessions: 12,
+          sessionDurationMinutes: 60,
+          scheduleDays: [],
+          scheduleTime: null,
+          initialGroup: { name: "Grupa 1", capacity: 20 },
+        }),
+      ).rejects.toThrow("Alege cel puțin o zi de desfășurare");
+
+      await expect(
+        caller.create({
+          name: "Robotics No Time",
+          level: "beginner",
+          totalSessions: 12,
+          sessionDurationMinutes: 60,
+          scheduleDays: ["mon"],
+          scheduleTime: null,
+          initialGroup: { name: "Grupa 1", capacity: 20 },
+        }),
+      ).rejects.toThrow("Intervalul orar este obligatoriu");
     });
   });
 

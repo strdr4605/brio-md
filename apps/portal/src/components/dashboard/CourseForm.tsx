@@ -4,6 +4,9 @@ import { trpc } from "@/lib/trpc";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { z } from "zod";
+import { CourseInitialGroupCard } from "./CourseInitialGroupCard";
+import { CourseLearnNotice } from "./CourseLearnNotice";
+import { CourseScheduleInputs } from "./CourseScheduleInputs";
 
 export type CourseFormData = {
   id?: number;
@@ -24,16 +27,6 @@ type Props = {
   onClose: () => void;
   currentUserSchoolId?: number | null;
 };
-
-const DAYS_OF_WEEK = [
-  { id: "mon", label: "Luni" },
-  { id: "tue", label: "Marți" },
-  { id: "wed", label: "Miercuri" },
-  { id: "thu", label: "Joi" },
-  { id: "fri", label: "Vineri" },
-  { id: "sat", label: "Sâmbătă" },
-  { id: "sun", label: "Duminică" },
-];
 
 const courseSchema = z.object({
   name: z.string().trim().min(1, "Numele cursului este obligatoriu"),
@@ -64,6 +57,10 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
   const [endTime, setEndTime] = useState("");
   const [teacherId, setTeacherId] = useState<number | null>(null);
   const [active, setActive] = useState(true);
+  const [createInitialGroup, setCreateInitialGroup] = useState(true);
+  const [initialGroupName, setInitialGroupName] = useState("Grupa 1");
+  const [initialGroupCapacity, setInitialGroupCapacity] = useState(20);
+  const [initialGroupRoom, setInitialGroupRoom] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
@@ -90,10 +87,7 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
   }, [existingCourse]);
 
   const createMutation = trpc.course.create.useMutation({
-    onSuccess: () => {
-      utils.course.list.invalidate();
-      onClose();
-    },
+    onSuccess: () => { utils.course.list.invalidate(); utils.group.invalidate(); onClose(); },
     onError: (err) => setError(err.message),
   });
 
@@ -130,6 +124,11 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
     const scheduleTime =
       startTime && endTime ? `${startTime} - ${endTime}` : startTime || endTime || null;
 
+    if (!isEditing && createInitialGroup && (scheduleDays.length === 0 || !startTime || !endTime)) {
+      setError("Pentru prima grupă, alege cel puțin o zi și intervalul orar (ora început și sfârșit).");
+      return;
+    }
+
     const payload = {
       name,
       description: description || null,
@@ -145,7 +144,17 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
     if (isEditing) {
       updateMutation.mutate({ id: courseId!, ...payload });
     } else {
-      createMutation.mutate({ ...payload, schoolId: currentUserSchoolId || null });
+      createMutation.mutate({
+        ...payload,
+        schoolId: currentUserSchoolId || null,
+        initialGroup: createInitialGroup
+          ? {
+              name: initialGroupName.trim() || "Grupa 1",
+              capacity: Number(initialGroupCapacity) || 20,
+              room: initialGroupRoom.trim() || null,
+            }
+          : undefined,
+      });
     }
   };
 
@@ -265,66 +274,18 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
                 </div>
               </div>
 
-              <div className="space-y-4">
-                <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
-                  Program & Orar
-                </h3>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
-                    Zile din săptămână
-                  </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {DAYS_OF_WEEK.map((day) => (
-                      <label
-                        key={day.id}
-                        className={`flex items-center justify-center px-2 py-2 border rounded-md text-xs font-bold cursor-pointer transition ${
-                          scheduleDays.includes(day.id)
-                            ? "bg-slate-900 border-slate-900 text-white shadow-xs"
-                            : "border-slate-200 text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        <input
-                          type="checkbox"
-                          checked={scheduleDays.includes(day.id)}
-                          onChange={() => toggleDay(day.id)}
-                          className="sr-only"
-                        />
-                        {day.label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Ora început
-                    </label>
-                    <input
-                      type="time"
-                      value={startTime}
-                      onChange={(e) => setStartTime(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                      Ora sfârșit
-                    </label>
-                    <input
-                      type="time"
-                      value={endTime}
-                      onChange={(e) => setEndTime(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-md text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
-                    />
-                  </div>
-                </div>
-              </div>
+              <CourseScheduleInputs
+                scheduleDays={scheduleDays}
+                onToggleDay={toggleDay}
+                startTime={startTime}
+                onStartTimeChange={setStartTime}
+                endTime={endTime}
+                onEndTimeChange={setEndTime}
+                required={!isEditing && createInitialGroup}
+              />
 
               <div className="space-y-4">
-                <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
-                  Profesor Asignat
-                </h3>
+                <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">Profesor Asignat</h3>
                 <select
                   value={teacherId ?? ""}
                   onChange={(e) => setTeacherId(e.target.value ? Number(e.target.value) : null)}
@@ -332,31 +293,25 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
                 >
                   <option value="">-- Fără profesor asignat --</option>
                   {teachers.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} ({t.email})
-                    </option>
+                    <option key={t.id} value={t.id}>{t.name} ({t.email})</option>
                   ))}
                 </select>
               </div>
 
-              <div className="space-y-3">
-                <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
-                  Materiale Didactice & Curriculum
-                </h3>
-                <div className="p-4 border border-slate-200/80 rounded-xl bg-slate-50 space-y-3">
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    Resursele educaționale (lecții video, documente PDF, prezentări, activități interactive și maparea pe sesiuni) sunt gestionate centralizat în platforma LMS Brio Learn.
-                  </p>
-                  <a
-                    href={learnCourseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white border border-slate-200/80 hover:border-slate-300 hover:bg-slate-100 rounded-xl shadow-2xs transition"
-                  >
-                    Manage course curriculum and study materials in Brio Learn ↗
-                  </a>
-                </div>
-              </div>
+              {!isEditing && (
+                <CourseInitialGroupCard
+                  createInitialGroup={createInitialGroup}
+                  onToggle={setCreateInitialGroup}
+                  name={initialGroupName}
+                  onNameChange={setInitialGroupName}
+                  capacity={initialGroupCapacity}
+                  onCapacityChange={setInitialGroupCapacity}
+                  room={initialGroupRoom}
+                  onRoomChange={setInitialGroupRoom}
+                />
+              )}
+
+              <CourseLearnNotice learnCourseUrl={learnCourseUrl} />
 
               <div className="pt-2">
                 <label className="flex items-center gap-2.5 cursor-pointer">
@@ -376,11 +331,7 @@ export function CourseFormDrawer({ courseId, onClose, currentUserSchoolId }: Pro
         </div>
 
         <div className="p-4 px-6 border-t border-slate-200/80 bg-slate-50/95 flex items-center justify-end gap-3 shrink-0">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition"
-          >
+          <button type="button" onClick={onClose} className="px-4 py-2 text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition">
             Anulează
           </button>
           <button

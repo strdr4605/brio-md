@@ -34,10 +34,10 @@ const studentCountSql = sql<number>`COALESCE((
 
 // A group must have a weekly schedule, otherwise it never appears in the timetable
 const DAY_KEYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
-const scheduleDaysSchema = z
+export const scheduleDaysSchema = z
   .array(z.string().refine((d) => DAY_KEYS.includes(d), "Zi de desfășurare invalidă"))
   .min(1, "Alege cel puțin o zi de desfășurare");
-const scheduleTimeSchema = z
+export const scheduleTimeSchema = z
   .string()
   .trim()
   .regex(/\d{1,2}[:.]\d{2}/, "Intervalul orar este obligatoriu (ex: 17:30 - 19:00)");
@@ -50,6 +50,7 @@ export const createGroupSchema = z.object({
   scheduleTime: scheduleTimeSchema,
   room: z.string().trim().optional().nullable(),
   teacherId: z.number().int().positive().optional().nullable(),
+  capacity: z.number().int().min(1).max(100).default(20),
   active: z.boolean().default(true),
 });
 
@@ -60,6 +61,7 @@ export const updateGroupSchema = z.object({
   scheduleTime: scheduleTimeSchema,
   room: z.string().trim().optional().nullable(),
   teacherId: z.number().int().positive().optional().nullable(),
+  capacity: z.number().int().min(1).max(100).optional(),
   active: z.boolean().optional(),
 });
 
@@ -118,6 +120,7 @@ export const groupRouter = router({
           room: groups.room,
           teacherId: groups.teacherId,
           teacherName: users.name,
+          capacity: groups.capacity,
           active: groups.active,
           createdAt: groups.createdAt,
           updatedAt: groups.updatedAt,
@@ -151,6 +154,7 @@ export const groupRouter = router({
           room: groups.room,
           teacherId: groups.teacherId,
           teacherName: users.name,
+          capacity: groups.capacity,
           active: groups.active,
           createdAt: groups.createdAt,
           updatedAt: groups.updatedAt,
@@ -229,6 +233,7 @@ export const groupRouter = router({
           scheduleTime: input.scheduleTime || null,
           room: input.room || null,
           teacherId: input.teacherId || null,
+          capacity: input.capacity ?? 20,
           active: input.active,
         })
         .returning();
@@ -290,6 +295,7 @@ export const groupRouter = router({
           scheduleTime: input.scheduleTime || null,
           room: input.room || null,
           teacherId: input.teacherId || null,
+          ...(input.capacity !== undefined ? { capacity: input.capacity } : {}),
           active: input.active !== undefined ? input.active : existing.active,
           updatedAt: new Date(),
         })
@@ -301,12 +307,7 @@ export const groupRouter = router({
 
   // Toggle active / archive group action
   toggleActive: protectedProcedure
-    .input(
-      z.object({
-        id: z.number().int().positive(),
-        active: z.boolean(),
-      }),
-    )
+    .input(z.object({ id: z.number().int().positive(), active: z.boolean() }))
     .mutation(async ({ ctx, input }) => {
       const user = ctx.user;
       if (!user) throw new TRPCError({ code: "UNAUTHORIZED" });
@@ -317,29 +318,19 @@ export const groupRouter = router({
       const isAdmin = permissions.includes("admin") || role === "admin";
 
       if (!isSuper && !isAdmin) {
-        throw new TRPCError({
-          code: "FORBIDDEN",
-          message: "Doar administratorii pot activa sau arhiva grupe.",
-        });
+        throw new TRPCError({ code: "FORBIDDEN", message: "Doar administratorii pot activa sau arhiva grupe." });
       }
 
       const [existing] = await (ctx.db || db).select().from(groups).where(eq(groups.id, input.id)).limit(1);
-
       if (!existing) {
-        throw new TRPCError({
-          code: "NOT_FOUND",
-          message: "Grupa specificată nu există.",
-        });
+        throw new TRPCError({ code: "NOT_FOUND", message: "Grupa specificată nu există." });
       }
 
       assertSchoolScope(user, existing.schoolId, "Nu ai permisiuni pentru această școală.");
 
       const [updated] = await db
         .update(groups)
-        .set({
-          active: input.active,
-          updatedAt: new Date(),
-        })
+        .set({ active: input.active, updatedAt: new Date() })
         .where(eq(groups.id, input.id))
         .returning();
 

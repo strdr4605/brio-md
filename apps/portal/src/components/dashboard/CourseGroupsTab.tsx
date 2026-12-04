@@ -272,7 +272,7 @@ export function CourseGroupsTab({
                     <div className="flex items-center gap-2 pt-1">
                       <UsersIcon className="w-4 h-4 text-slate-400 shrink-0" />
                       <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200/70 font-semibold text-xs">
-                        {studentCount} {studentCount === 1 ? "elev înscris" : "elevi înscriși"}
+                        {studentCount} / {group.capacity ?? 20} elevi
                       </span>
                     </div>
                   </div>

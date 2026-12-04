@@ -216,13 +216,15 @@ test.describe("Portal - Comprehensive Billing Lifecycle & PBAC Security", () => 
     expect(createStudentRes.ok).toBe(true);
     const studentId = createStudentRes.data[0].result.data.json.id;
 
-    // 3. Issue situational invoice with custom line items
+    // 3. Issue situational invoice with custom line items (relative future dueDate so status remains partially_paid)
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const futureDueDate = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
     const situationalRes = await trpcMutate(page, "billing.createSituationalInvoice", {
       studentId,
       title: "Examen Robotică și Ghid Practic",
       category: "exam",
       status: "issued",
-      dueDate: "2026-11-20",
+      dueDate: futureDueDate,
       items: [
         { description: "Taxă examinare certificare", quantity: 1, unitPrice: 350 },
         { description: "Kit componente suplimentare", quantity: 1, unitPrice: 250 },
@@ -239,7 +241,7 @@ test.describe("Portal - Comprehensive Billing Lifecycle & PBAC Security", () => 
     const paymentRes = await trpcMutate(page, "billing.recordPayment", {
       invoiceId: createdInvoice.id,
       amount: 200,
-      paymentDate: "2026-11-06",
+      paymentDate: todayStr,
       method: "cash",
       notes: "Avans parțial examen",
     });

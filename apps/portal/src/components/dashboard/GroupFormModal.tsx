@@ -17,6 +17,7 @@ export type GroupItem = {
   room: string | null;
   teacherId: number | null;
   teacherName?: string | null;
+  capacity?: number | null;
   active: boolean | null;
   studentCount?: number;
 };
@@ -30,12 +31,7 @@ type GroupFormModalProps = {
   onSaved?: () => void;
 };
 
-const DAYS_OF_WEEK = [
-  { key: "mon", label: "Luni", short: "Lu" }, { key: "tue", label: "Marți", short: "Ma" },
-  { key: "wed", label: "Miercuri", short: "Mi" }, { key: "thu", label: "Joi", short: "Jo" },
-  { key: "fri", label: "Vineri", short: "Vi" }, { key: "sat", label: "Sâmbătă", short: "Sâ" },
-  { key: "sun", label: "Duminică", short: "Du" },
-];
+import { DAYS_OF_WEEK } from "./scheduleTypes";
 
 const TIME_PRESETS = ["09:00 - 10:30", "14:00 - 15:30", "16:00 - 17:30", "17:30 - 18:30", "18:30 - 20:00"];
 
@@ -52,6 +48,7 @@ export function GroupFormModal({
   const [scheduleDays, setScheduleDays] = useState<string[]>([]);
   const [scheduleTime, setScheduleTime] = useState("");
   const [room, setRoom] = useState("");
+  const [capacity, setCapacity] = useState(20);
   const [teacherId, setTeacherId] = useState<number | "">("");
   const [active, setActive] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -67,6 +64,7 @@ export function GroupFormModal({
       setScheduleDays(groupToEdit?.scheduleDays || []);
       setScheduleTime(groupToEdit?.scheduleTime || "");
       setRoom(groupToEdit?.room || "");
+      setCapacity(groupToEdit?.capacity || 20);
       setTeacherId(groupToEdit?.teacherId || "");
       setActive(groupToEdit ? groupToEdit.active !== false : true);
       setError(null);
@@ -112,22 +110,12 @@ export function GroupFormModal({
     onClose();
   };
 
-  const createMutation = trpc.group.create.useMutation({
-    onSuccess: onMutationSuccess,
-    onError: (err) => setError(err.message),
-  });
-
-  const updateMutation = trpc.group.update.useMutation({
-    onSuccess: onMutationSuccess,
-    onError: (err) => setError(err.message),
-  });
-
+  const createMutation = trpc.group.create.useMutation({ onSuccess: onMutationSuccess, onError: (err) => setError(err.message) });
+  const updateMutation = trpc.group.update.useMutation({ onSuccess: onMutationSuccess, onError: (err) => setError(err.message) });
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
   const toggleDay = (key: string) => {
-    setScheduleDays((prev) =>
-      prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]
-    );
+    setScheduleDays((prev) => (prev.includes(key) ? prev.filter((d) => d !== key) : [...prev, key]));
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -147,6 +135,7 @@ export function GroupFormModal({
       scheduleDays,
       scheduleTime: scheduleTime.trim(),
       room: room.trim() || null,
+      capacity: Number(capacity) || 20,
       teacherId: typeof teacherId === "number" ? teacherId : null,
       active,
     };
@@ -223,23 +212,18 @@ export function GroupFormModal({
               Zile de desfășurare
             </label>
             <div className="flex flex-wrap gap-1.5">
-              {DAYS_OF_WEEK.map((day) => {
-                const selected = scheduleDays.includes(day.key);
-                return (
-                  <button
-                    key={day.key}
-                    type="button"
-                    onClick={() => toggleDay(day.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
-                      selected
-                        ? "bg-slate-900 text-white shadow-xs"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
-                    }`}
-                  >
-                    <span>{day.label}</span>
-                  </button>
-                );
-              })}
+              {DAYS_OF_WEEK.map((day) => (
+                <button
+                  key={day.key}
+                  type="button"
+                  onClick={() => toggleDay(day.key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition flex items-center gap-1.5 ${
+                    scheduleDays.includes(day.key) ? "bg-slate-900 text-white shadow-xs" : "bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
+                  }`}
+                >
+                  <span>{day.label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -270,18 +254,34 @@ export function GroupFormModal({
             </div>
           </div>
 
-          {/* Room / Building */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Sală / Clădire / Club
-            </label>
-            <input
-              type="text"
-              value={room}
-              onChange={(e) => setRoom(e.target.value)}
-              placeholder="ex: Sala 204, Corpul B sau Clubul Principal"
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
-            />
+          {/* Room & Capacity */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Sală / Clădire / Club
+              </label>
+              <input
+                type="text"
+                value={room}
+                onChange={(e) => setRoom(e.target.value)}
+                placeholder="ex: Sala 102"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Capacitate Grupă (Copii)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={100}
+                value={capacity}
+                onChange={(e) => setCapacity(Number(e.target.value))}
+                placeholder="20"
+                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10 focus:border-slate-400 transition"
+              />
+            </div>
           </div>
 
           {/* Assigned Teacher */}

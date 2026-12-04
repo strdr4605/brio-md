@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { router, protectedProcedure } from "../trpc";
 import { eq, ilike, and } from "drizzle-orm";
-import { courses, courseMaterials, users } from "@/db/schema";
+import { courses, courseMaterials, groups, users } from "@/db/schema";
 import { db } from "@/lib/db";
 import { TRPCError } from "@trpc/server";
-import { checkCourseNameConflict } from "../conflictChecker";
+import { checkCourseNameConflict, checkGroupConflicts } from "../conflictChecker";
+import { scheduleDaysSchema, scheduleTimeSchema } from "./group";
 
 function assertSuperOrAdmin(ctxUser: { role: string; permissions: string[]; schoolId: number | null } | null) {
   if (!ctxUser) {
@@ -148,46 +149,84 @@ export const courseRouter = router({
         schoolId: z.number().nullable().optional(),
         active: z.boolean().default(true),
         materials: z.array(materialInputSchema).optional(),
+        initialGroup: z
+          .object({
+            name: z.string().trim().min(1, "Numele grupei este obligatoriu").default("Grupa 1"),
+            capacity: z.number().int().min(1).max(100).default(20),
+            room: z.string().trim().optional().nullable(),
+            scheduleDays: z.array(z.string()).optional(),
+            scheduleTime: z.string().trim().optional().nullable(),
+            teacherId: z.number().int().positive().nullable().optional(),
+          })
+          .optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const { isSuper, user } = assertSuperOrAdmin(ctx.user);
       const schoolId = isSuper ? (input.schoolId ?? user.schoolId) : user.schoolId;
 
-      await checkCourseNameConflict(db, {
-        schoolId,
-        name: input.name,
-      });
+      await checkCourseNameConflict(db, { schoolId, name: input.name });
 
-      const [course] = await db
-        .insert(courses)
-        .values({
-          name: input.name,
-          description: input.description,
-          level: input.level,
-          totalSessions: input.totalSessions,
-          sessionDurationMinutes: input.sessionDurationMinutes,
-          scheduleDays: input.scheduleDays,
-          scheduleTime: input.scheduleTime,
-          teacherId: input.teacherId,
-          schoolId,
-          active: input.active,
-        })
-        .returning();
+      const initGrp = input.initialGroup
+        ? {
+            name: input.initialGroup.name || "Grupa 1",
+            capacity: input.initialGroup.capacity ?? 20,
+            room: input.initialGroup.room || null,
+            scheduleDays: input.initialGroup.scheduleDays ?? input.scheduleDays,
+            scheduleTime: (input.initialGroup.scheduleTime ?? input.scheduleTime) || "",
+            teacherId: input.initialGroup.teacherId !== undefined ? input.initialGroup.teacherId : input.teacherId,
+          }
+        : null;
 
-      if (input.materials && input.materials.length > 0) {
-        await (ctx.db || db).insert(courseMaterials).values(
-          input.materials.map((m, idx) => ({
-            courseId: course.id,
-            title: m.title,
-            type: m.type,
-            url: m.url,
-            orderIndex: m.orderIndex ?? idx,
-          })),
-        );
+      if (initGrp) {
+        const dRes = scheduleDaysSchema.safeParse(initGrp.scheduleDays);
+        if (!dRes.success) throw new TRPCError({ code: "BAD_REQUEST", message: dRes.error.issues[0]?.message });
+        const tRes = scheduleTimeSchema.safeParse(initGrp.scheduleTime);
+        if (!tRes.success) throw new TRPCError({ code: "BAD_REQUEST", message: tRes.error.issues[0]?.message });
+        await checkGroupConflicts(db, { schoolId, courseId: -1, ...initGrp });
       }
 
-      return course;
+      const targetDb = ctx.db || db;
+      return await targetDb.transaction(async (tx) => {
+        const [course] = await tx
+          .insert(courses)
+          .values({
+            name: input.name,
+            description: input.description,
+            level: input.level,
+            totalSessions: input.totalSessions,
+            sessionDurationMinutes: input.sessionDurationMinutes,
+            scheduleDays: input.scheduleDays,
+            scheduleTime: input.scheduleTime,
+            teacherId: input.teacherId,
+            schoolId,
+            active: input.active,
+          })
+          .returning();
+
+        let initialCreatedGroup = null;
+        if (initGrp) {
+          const [newGroup] = await tx
+            .insert(groups)
+            .values({ ...initGrp, courseId: course.id, schoolId, teacherId: initGrp.teacherId || null, active: true })
+            .returning();
+          initialCreatedGroup = newGroup;
+        }
+
+        if (input.materials && input.materials.length > 0) {
+          await tx.insert(courseMaterials).values(
+            input.materials.map((m, idx) => ({
+              courseId: course.id,
+              title: m.title,
+              type: m.type,
+              url: m.url,
+              orderIndex: m.orderIndex ?? idx,
+            })),
+          );
+        }
+
+        return { ...course, initialGroup: initialCreatedGroup };
+      });
     }),
 
   update: protectedProcedure

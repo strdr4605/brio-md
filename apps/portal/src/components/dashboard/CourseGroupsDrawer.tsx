@@ -86,6 +86,7 @@ export function CourseGroupsDrawer({
       scheduleDays: data.scheduleDays,
       scheduleTime: data.scheduleTime,
       room: data.room,
+      capacity: data.capacity || 20,
       schoolId: schoolId || null,
     });
   };
@@ -183,7 +184,7 @@ export function CourseGroupsDrawer({
             <div className="flex flex-wrap items-center gap-4">
               <span className="font-bold text-slate-900 flex items-center gap-1.5">
                 <UsersIcon className="w-4 h-4 text-slate-700" />
-                {activeGroup.name}
+                {activeGroup.name} ({activeCount}/{activeGroup.capacity ?? 20})
               </span>
               {activeGroup.scheduleTime && (
                 <span className="flex items-center gap-1 text-slate-500 font-medium">
@@ -318,7 +319,7 @@ export function CourseGroupsDrawer({
         {/* Footer - Pinned */}
         <div className="px-6 py-4 border-t border-slate-200/80 bg-slate-50/80 shrink-0 flex items-center justify-between">
           <span className="text-xs text-slate-500 font-medium">
-            {allRoster.length} {allRoster.length === 1 ? "student înrolat" : "studenți înrolați"} în această grupă
+            {activeGroup ? `${activeCount} / ${activeGroup.capacity ?? 20} locuri ocupate (${allRoster.length} total)` : "Nicio grupă selectată"}
           </span>
           <button
             type="button"

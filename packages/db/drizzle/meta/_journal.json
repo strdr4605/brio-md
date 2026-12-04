@@ -120,6 +120,13 @@
       "when": 1793786459986,
       "tag": "0016_wealthy_sunfire",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794997140000,
+      "tag": "0017_smart_firelord",
+      "breakpoints": true
     }
   ]
 }
